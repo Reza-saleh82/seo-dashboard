@@ -1,19 +1,43 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";
 
 export default function Home() {
+  const [url, setUrl] = useState("");
+  const [result, setResult] = useState<unknown>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    setResult(await res.json());
+    setLoading(false);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="mx-auto max-w-3xl p-8">
+      <h1 className="mb-4 text-2xl font-bold">تحلیل سئو</h1>
+      <form onSubmit={submit} className="flex gap-2">
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://example.com"
+          dir="ltr"
+          className="flex-1 rounded border p-2"
         />
-        
-      </main>
-    </div>
+        <button disabled={loading} className="rounded bg-black px-4 text-white">
+          {loading ? "در حال بررسی..." : "تحلیل"}
+        </button>
+      </form>
+      {result !== null && (
+        <pre dir="ltr" className="mt-6 overflow-auto rounded bg-gray-100 p-4 text-sm text-black">
+          {JSON.stringify(result, null, 2)}
+        </pre>
+      )}
+    </main>
   );
 }
