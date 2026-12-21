@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { safeFetch, FetchError } from "@/lib/fetcher";
 import { extractPageData } from "@/lib/extractor";
+import { analyze } from "@/lib/analyze";
 
-
-
-const bodySchema = z.object({ url: z.string().min(4).max(2000) });
+const bodySchema = z.object({
+  url: z.string().min(4).max(2000),
+  keyword: z.string().max(100).optional(),
+});
 
 export async function POST(req: Request) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
@@ -19,11 +21,17 @@ export async function POST(req: Request) {
   try {
     const page = await safeFetch(url);
     const data = extractPageData(page.html, page.finalUrl);
+    const analysis = analyze(data, {
+      url: page.finalUrl,
+      status: page.status,
+      keyword: parsed.data.keyword,
+    });
     return NextResponse.json({
       url: page.finalUrl,
       status: page.status,
       redirects: page.redirects,
       fetchMs: page.ms,
+      analysis,
       data,
     });
   } catch (e) {
