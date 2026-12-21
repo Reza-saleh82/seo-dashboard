@@ -62,18 +62,18 @@ npx vitest run
 
 ```
 app/
-├─ page.tsx                  فرم ورود URL و نمایش گزارش
+├─ page.tsx                  
 ├─ layout.tsx                فونت وزیرمتن و راست‌چین
-└─ api/analyze/route.ts      دریافت URL و برگرداندن تحلیل
+└─ api/analyze/route.ts       
 components/
 ├─ Report.tsx                خلاصه‌ی گزارش و فیلتر شدت
-├─ IssueCard.tsx             کارت هر مشکل با بخش «چرا؟»
+├─ IssueCard.tsx            
 └─ ScoreRing.tsx             حلقه‌ی امتیاز
 lib/
 ├─ fetcher.ts                دریافت امن صفحه (محافظ SSRF)
-├─ probe.ts                  درخواست سبک برای robots، sitemap و لینک‌ها
-├─ extractor.ts              استخراج داده با Cheerio
-├─ sitechecks.ts             بررسی robots.txt، sitemap و لینک‌های شکسته
+├─ probe.ts                 
+├─ extractor.ts              
+├─ sitechecks.ts           
 ├─ analyze.ts                اجرای قواعد و ساخت نتیجه‌ی نهایی
 ├─ scoring.ts                امتیاز و اولویت
 ├─ types.ts
@@ -84,13 +84,4 @@ lib/
 
 ## فناوری‌ها
 
-Next.js، TypeScript، Tailwind CSS، Cheerio، Zod، Vitest
-
-## کارهای بعدی
-
-- [ ] محدودکردن تعداد درخواست‌ها (rate limit)
-- [ ] اتصال به PageSpeed Insights (سرعت و Core Web Vitals)
-- [ ] تولید عنوان و توضیحات پیشنهادی با Claude API
-- [ ] ذخیره‌ی تاریخچه‌ی تحلیل‌ها در دیتابیس
-- [ ] رندر صفحات جاوااسکریپتی با مرورگر headless
-- [ ] اتصال به Google Search Console
+Next.js، TypeScript، Tailwind CSS، Cheerio، Zod، Vitest ] اتصال به Google Search Console
