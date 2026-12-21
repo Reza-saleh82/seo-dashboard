@@ -32,7 +32,7 @@ export function isPrivateIp(ip: string): boolean {
   );
 }
 
-async function assertPublicUrl(raw: string): Promise<URL> {
+export async function assertPublicUrl(raw: string): Promise<URL> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -54,7 +54,7 @@ async function assertPublicUrl(raw: string): Promise<URL> {
   return url;
 }
 
-async function readLimited(res: Response): Promise<string> {
+export async function readLimited(res: Response): Promise<string> {
   const reader = res.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];

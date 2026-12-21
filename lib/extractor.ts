@@ -68,3 +68,20 @@ export function extractPageData(html: string, pageUrl: string): PageData {
     jsonLdCount: $('script[type="application/ld+json"]').length,
   };
 }
+export function extractInternalLinks(html: string, pageUrl: string): string[] {
+  const $ = cheerio.load(html);
+  const base = new URL(pageUrl);
+  const found = new Set<string>();
+  $("a[href]").each((_, el) => {
+    const href = $(el).attr("href")!;
+    if (/^(#|mailto:|tel:|javascript:)/i.test(href)) return;
+    try {
+      const u = new URL(href, base);
+      if (!/^https?:$/.test(u.protocol) || u.hostname !== base.hostname) return;
+      u.hash = "";
+      if (u.toString() === base.toString()) return;
+      found.add(u.toString());
+    } catch {}
+  });
+  return [...found];
+}

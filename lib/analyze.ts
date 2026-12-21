@@ -6,12 +6,14 @@ import {
   imageRules, linkRules, socialRules, structuredRules, technicalRules, keywordRules,
 } from "./rules/misc";
 import { priorityOf, scoreOf } from "./scoring";
+import type { SiteChecks } from "./sitechecks";
+import { siteRules } from "./rules/site";
 
 export function isLikelyJsRendered(d: PageData): boolean {
   return d.wordCount === 0 && d.h1.length === 0 && d.images.total === 0 && d.links.internal === 0;
 }
 
-export function analyze(data: PageData, ctx: RuleContext): AnalysisResult {
+export function analyze(data: PageData, ctx: RuleContext ,site?: SiteChecks): AnalysisResult {
   const jsRendered = isLikelyJsRendered(data);
 
   // اگر محتوا با JS ساخته می‌شود، قواعد محتوایی بی‌معنی‌اند؛ فقط متا و فنی اجرا می‌شود
@@ -20,6 +22,7 @@ export function analyze(data: PageData, ctx: RuleContext): AnalysisResult {
     : [metaRules, contentRules, imageRules, linkRules, socialRules, structuredRules, technicalRules, keywordRules];
 
   const issues: Issue[] = rules.flatMap((r) => r(data, ctx));
+  if (site) issues.push(...siteRules(site));
 
   if (jsRendered) {
     issues.push({

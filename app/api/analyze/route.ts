@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { safeFetch, FetchError } from "@/lib/fetcher";
-import { extractPageData } from "@/lib/extractor";
+import { extractPageData , extractInternalLinks} from "@/lib/extractor";
 import { analyze } from "@/lib/analyze";
+import { runSiteChecks } from "@/lib/sitechecks";
 
 const bodySchema = z.object({
   url: z.string().min(4).max(2000),
@@ -21,11 +22,9 @@ export async function POST(req: Request) {
   try {
     const page = await safeFetch(url);
     const data = extractPageData(page.html, page.finalUrl);
-    const analysis = analyze(data, {
-      url: page.finalUrl,
-      status: page.status,
-      keyword: parsed.data.keyword,
-    });
+    const links = extractInternalLinks(page.html, page.finalUrl);
+    const site = await runSiteChecks(page.finalUrl, links);
+    const analysis = analyze(data, { url: page.finalUrl, status: page.status, keyword: parsed.data.keyword }, site);
     return NextResponse.json({
       url: page.finalUrl,
       status: page.status,
