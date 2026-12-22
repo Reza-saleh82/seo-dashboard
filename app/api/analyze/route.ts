@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { safeFetch, FetchError } from "@/lib/fetcher";
-import { extractPageData , extractInternalLinks} from "@/lib/extractor";
-import { analyze } from "@/lib/analyze";
+import { extractPageData, extractInternalLinks } from "@/lib/extractor";
 import { runSiteChecks } from "@/lib/sitechecks";
+import { analyze } from "@/lib/analyze";
+import { analyzeLimiters, analyzeGate, checkAll, clientIp } from "@/lib/ratelimit";
 
 const bodySchema = z.object({
   url: z.string().min(4).max(2000),
@@ -11,32 +12,62 @@ const bodySchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: "ورودی نامعتبر است" }, { status: 400 });
+  // ۱) سقف تعداد درخواست به‌ازای IP
+  const limit = checkAll(analyzeLimiters, clientIp(req));
+  if (!limit.ok) {
+    return NextResponse.json(
+      { error: `تعداد درخواست‌ها زیاد است. ${limit.retryAfterSec} ثانیه‌ی دیگر دوباره تلاش کنید.` },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } },
+    );
   }
 
-  let url = parsed.data.url.trim();
-  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  // ۲) سقف تحلیل‌های هم‌زمان
+  const release = analyzeGate.tryEnter();
+  if (!release) {
+    return NextResponse.json(
+      { error: "سرور در حال حاضر مشغول است. چند لحظه‌ی دیگر دوباره تلاش کنید." },
+      { status: 503, headers: { "Retry-After": "5" } },
+    );
+  }
 
   try {
+    const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "ورودی نامعتبر است" }, { status: 400 });
+    }
+
+    let url = parsed.data.url.trim();
+    if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+
     const page = await safeFetch(url);
     const data = extractPageData(page.html, page.finalUrl);
     const links = extractInternalLinks(page.html, page.finalUrl);
     const site = await runSiteChecks(page.finalUrl, links);
-    const analysis = analyze(data, { url: page.finalUrl, status: page.status, keyword: parsed.data.keyword }, site);
-    return NextResponse.json({
-      url: page.finalUrl,
-      status: page.status,
-      redirects: page.redirects,
-      fetchMs: page.ms,
-      analysis,
+    const analysis = analyze(
       data,
-    });
+      { url: page.finalUrl, status: page.status, keyword: parsed.data.keyword },
+      site,
+    );
+
+    return NextResponse.json(
+      {
+        url: page.finalUrl,
+        status: page.status,
+        redirects: page.redirects,
+        fetchMs: page.ms,
+        analysis,
+        site,
+        data,
+      },
+      { headers: { "X-RateLimit-Remaining": String(limit.remaining) } },
+    );
   } catch (e) {
     if (e instanceof FetchError) {
       return NextResponse.json({ error: e.message }, { status: 422 });
     }
+    console.error("analyze failed:", e);
     return NextResponse.json({ error: "خطای داخلی" }, { status: 500 });
+  } finally {
+    release(); // همیشه آزاد می‌شود، حتی در خطا
   }
 }
