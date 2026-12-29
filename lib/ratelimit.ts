@@ -83,6 +83,10 @@ export function clientIp(req: Request): string {
 const g = globalThis as unknown as {
   __seoLimiters?: RateLimiter[];
   __seoGate?: ConcurrencyGate;
+  __psiLimiters?: RateLimiter[];
+  __psiGate?: ConcurrencyGate;
+  __suggestLimiters?: RateLimiter[];
+  __suggestGate?: ConcurrencyGate;
 };
 
 export const analyzeLimiters = (g.__seoLimiters ??= [
@@ -91,3 +95,23 @@ export const analyzeLimiters = (g.__seoLimiters ??= [
 ]);
 
 export const analyzeGate = (g.__seoGate ??= new ConcurrencyGate(4));
+
+
+
+// ... (کد قبلی)
+
+export const psiLimiters = (g.__psiLimiters ??= [
+  new RateLimiter({ limit: 3, windowMs: 60_000 }),
+  new RateLimiter({ limit: 20, windowMs: 60 * 60_000 }),
+]);
+export const psiGate = (g.__psiGate ??= new ConcurrencyGate(1));
+
+
+
+// ... (کد قبلی)
+
+export const suggestLimiters = (g.__suggestLimiters ??= [
+  new RateLimiter({ limit: 4, windowMs: 60_000 }),
+  new RateLimiter({ limit: 20, windowMs: 60 * 60_000 }),
+]);
+export const suggestGate = (g.__suggestGate ??= new ConcurrencyGate(2));

@@ -24,7 +24,7 @@ export default function Home() {
         setReport(null);
         setError(json.error ?? "خطای نامشخص");
       } else {
-        setReport(json);
+        setReport({ ...json, keyword: keyword.trim() || undefined });
       }
     } catch {
       setReport(null);

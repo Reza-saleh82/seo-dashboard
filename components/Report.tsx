@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { AnalysisResult, Severity } from "@/lib/types";
 import ScoreRing from "./ScoreRing";
 import IssueCard from "./IssueCard";
+import SpeedPanel from "./SpeedPanel";
+import AiPanel from "./AiPanel";
 
 export interface ReportData {
   url: string;
@@ -10,12 +12,15 @@ export interface ReportData {
   fetchMs: number;
   redirects: string[];
   analysis: AnalysisResult;
+  keyword?: string;
 }
 
 type Filter = "all" | Severity;
+type View = "issues" | "speed" | "ai";
 
 export default function Report({ report }: { report: ReportData }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [view, setView] = useState<View>("issues");
   const { analysis } = report;
 
   const shown = analysis.issues.filter((i) => filter === "all" || i.severity === filter);
@@ -45,36 +50,61 @@ export default function Report({ report }: { report: ReportData }) {
         </div>
       </div>
 
-      {analysis.jsRendered && (
-        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          <strong>تحلیل ناقص:</strong> محتوای این صفحه با جاوااسکریپت ساخته می‌شود و در HTML اولیه نیست.
-          فقط بررسی‌های متا و فنی انجام شد.
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((t) => (
+      <div role="tablist" className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
+        {([["issues", "مشکلات و اولویت‌ها"], ["speed", "سرعت صفحه"], ["ai", "پیشنهاد هوشمند"]] as const).map(([k, label]) => (
           <button
-            key={t.key}
-            onClick={() => setFilter(t.key)}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              filter === t.key
-                ? "border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900"
-                : "border-gray-300 hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+            key={k}
+            role="tab"
+            aria-selected={view === k}
+            onClick={() => setView(k)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
+              view === k ? "border-gray-900 dark:border-gray-100" : "border-transparent text-gray-500"
             }`}
           >
-            {t.label} ({t.n})
+            {label}
           </button>
         ))}
       </div>
 
-      <div className="space-y-3">
-        {shown.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-8 text-center text-gray-500">موردی برای نمایش نیست 🎉</p>
-        ) : (
-          shown.map((issue, i) => <IssueCard key={issue.id} issue={issue} rank={i + 1} />)
+      <div hidden={view !== "issues"} className="space-y-6">
+        {analysis.jsRendered && (
+          <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <strong>تحلیل ناقص:</strong> محتوای این صفحه با جاوااسکریپت ساخته می‌شود و در HTML اولیه نیست.
+            فقط بررسی‌های متا و فنی انجام شد.
+          </div>
         )}
+
+        <div className="flex flex-wrap gap-2">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setFilter(t.key)}
+              className={`rounded-full border px-3 py-1 text-sm ${
+                filter === t.key
+                  ? "border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900"
+                  : "border-gray-300 hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+              }`}
+            >
+              {t.label} ({t.n})
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          {shown.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-8 text-center text-gray-500">موردی برای نمایش نیست 🎉</p>
+          ) : (
+            shown.map((issue, i) => <IssueCard key={issue.id} issue={issue} rank={i + 1} />)
+          )}
+        </div>
       </div>
+
+      <div hidden={view !== "speed"}>
+        <SpeedPanel key={report.url} url={report.url} />
+      </div>
+      <div hidden={view !== "ai"}>
+  <AiPanel key={`${report.url}|${report.keyword ?? ""}`} url={report.url} keyword={report.keyword} />
+</div>
     </section>
   );
 }
