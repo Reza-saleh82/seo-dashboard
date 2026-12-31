@@ -18,7 +18,7 @@ export interface SuggestionBody {
 }
 
 export interface Suggestion extends SuggestionBody {
-  provider: "claude" | "mock";
+  provider: "claude" | "ollama" | "mock";
   model?: string;
 }
 

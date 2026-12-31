@@ -5,6 +5,7 @@ import ScoreRing from "./ScoreRing";
 import IssueCard from "./IssueCard";
 import SpeedPanel from "./SpeedPanel";
 import AiPanel from "./AiPanel";
+import HistoryPanel from "./HistoryPanel";
 
 export interface ReportData {
   url: string;
@@ -13,10 +14,12 @@ export interface ReportData {
   redirects: string[];
   analysis: AnalysisResult;
   keyword?: string;
+  analyzedAt?: string;
 }
 
 type Filter = "all" | Severity;
-type View = "issues" | "speed" | "ai";
+type View = "issues" | "speed" | "ai" | "history";
+
 
 export default function Report({ report }: { report: ReportData }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -51,7 +54,7 @@ export default function Report({ report }: { report: ReportData }) {
       </div>
 
       <div role="tablist" className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
-        {([["issues", "مشکلات و اولویت‌ها"], ["speed", "سرعت صفحه"], ["ai", "پیشنهاد هوشمند"]] as const).map(([k, label]) => (
+        {([["issues", "مشکلات و اولویت‌ها"], ["speed", "سرعت صفحه"], ["ai", "پیشنهاد هوشمند"], ["history", "تاریخچه"]] as const).map(([k, label]) => (
           <button
             key={k}
             role="tab"
@@ -104,6 +107,9 @@ export default function Report({ report }: { report: ReportData }) {
       </div>
       <div hidden={view !== "ai"}>
   <AiPanel key={`${report.url}|${report.keyword ?? ""}`} url={report.url} keyword={report.keyword} />
+</div>
+<div hidden={view !== "history"}>
+  <HistoryPanel key={`${report.url}|${report.analyzedAt ?? ""}`} url={report.url} />
 </div>
     </section>
   );

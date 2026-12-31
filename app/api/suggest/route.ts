@@ -55,7 +55,7 @@ export async function POST(req: Request) {
 
     const value = await generateSuggestions(input);
 
-    if (value.provider === "claude") {
+    if (value.provider !== "mock") {
       if (cache.size >= 200) cache.delete(cache.keys().next().value!);
       cache.set(cacheKey, { at: Date.now(), value });
     }

@@ -5,6 +5,8 @@ import { extractPageData, extractInternalLinks } from "@/lib/extractor";
 import { runSiteChecks } from "@/lib/sitechecks";
 import { analyze } from "@/lib/analyze";
 import { analyzeLimiters, analyzeGate, checkAll, clientIp } from "@/lib/ratelimit";
+import { makeEntry } from "@/lib/history-core";
+import { appendHistory } from "@/lib/history-store";
 
 const bodySchema = z.object({
   url: z.string().min(4).max(2000),
@@ -49,6 +51,16 @@ export async function POST(req: Request) {
       site,
     );
 
+    const analyzedAt = new Date().toISOString();
+if (process.env.HISTORY_DISABLED !== "1") {
+  try {
+    await appendHistory(makeEntry(page.finalUrl, analysis, parsed.data.keyword, analyzedAt));
+  } catch (e) {
+    // خطای ذخیره نباید تحلیل را خراب کند
+    console.error("history save failed:", e);
+  }
+}
+
     return NextResponse.json(
       {
         url: page.finalUrl,
@@ -58,6 +70,7 @@ export async function POST(req: Request) {
         analysis,
         site,
         data,
+        analyzedAt,
       },
       { headers: { "X-RateLimit-Remaining": String(limit.remaining) } },
     );

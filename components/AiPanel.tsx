@@ -74,10 +74,12 @@ export default function AiPanel({ url, keyword }: { url: string; keyword?: strin
       {data && (
         <>
           <p className="text-xs text-gray-500">
-            {data.provider === "claude"
-              ? `تولیدشده با Claude (${data.model})`
-              : "نمونه‌ی آزمایشی: کلید Claude API تنظیم نشده و این متن‌ها قالبی‌اند، نه خروجی مدل."}
-          </p>
+  {data.provider === "mock"
+    ? "نمونه‌ی آزمایشی: مدلی تنظیم نشده و این متن‌ها قالبی‌اند، نه خروجی هوش مصنوعی."
+    : data.provider === "ollama"
+      ? `تولیدشده با مدل محلی (${data.model}). کیفیت فارسی مدل‌های کوچک محدود است؛ حتماً بخوانید و ویرایش کنید.`
+      : `تولیدشده با Claude (${data.model})`}
+</p>
 
           <Block title="عنوان پیشنهادی">
             {data.titles.map((t) => (
