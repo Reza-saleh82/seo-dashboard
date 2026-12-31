@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Report, { type ReportData } from "@/components/Report";
+import Link from "next/link";
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -40,6 +41,9 @@ export default function Home() {
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
         آدرس یک صفحه را وارد کنید تا مشکلات سئو را به‌ترتیب اولویت ببینید.
       </p>
+      <Link href="/search-console" className="mt-2 inline-block text-sm text-blue-700 underline dark:text-blue-400">
+  تحلیل داده‌ی Search Console (آپلود CSV)
+</Link>
 
       <form onSubmit={submit} className="mt-6 grid gap-3 sm:grid-cols-[1fr_200px_auto]">
         <input
