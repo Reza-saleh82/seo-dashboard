@@ -58,30 +58,5 @@ npm run dev
 npx vitest run
 ```
 
-## ساختار پروژه
-
-```
-app/
-├─ page.tsx                  
-├─ layout.tsx                فونت وزیرمتن و راست‌چین
-└─ api/analyze/route.ts       
-components/
-├─ Report.tsx                خلاصه‌ی گزارش و فیلتر شدت
-├─ IssueCard.tsx            
-└─ ScoreRing.tsx             حلقه‌ی امتیاز
-lib/
-├─ fetcher.ts                دریافت امن صفحه (محافظ SSRF)
-├─ probe.ts                 
-├─ extractor.ts              
-├─ sitechecks.ts           
-├─ analyze.ts                اجرای قواعد و ساخت نتیجه‌ی نهایی
-├─ scoring.ts                امتیاز و اولویت
-├─ types.ts
-└─ rules/                    قواعد سئو (متا، محتوا، سایت و ...)
-```
-
-هر قاعده‌ی سئو یک تابع خالص است: داده‌ی صفحه را می‌گیرد و لیست مشکلات را برمی‌گرداند. به همین دلیل بدون شبکه و دیتابیس تست می‌شود.
-
-## فناوری‌ها
 
 Next.js، TypeScript، Tailwind CSS، Cheerio، Zod، Vitest ] اتصال به Google Search Console
