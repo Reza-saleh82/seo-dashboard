@@ -4,6 +4,13 @@ import { parseGscCsv } from "@/lib/gsc/parse";
 import { buildActions, summarize } from "@/lib/gsc/analysis";
 import { generateSampleFiles } from "@/lib/gsc/sample";
 import { GscParseError, type ActionKind, type GscData, type GscKind } from "@/lib/gsc/types";
+import { Download, ScanSearch, Tag } from "lucide-react";
+import { actionsToCsv, exportFileName } from "@/lib/export";
+import { downloadText } from "@/lib/download";
+import { CAUSE_LABEL, KIND_BADGE } from "@/lib/gsc/labels";
+import Link from "next/link";
+import { applyBrandFilter, parseBrandTerms } from "@/lib/gsc/brand";
+import { analyzeHref } from "@/lib/gsc/links";
 
 type SlotKey = keyof GscData;
 
@@ -25,16 +32,6 @@ const FILTERS: { key: "all" | ActionKind; label: string }[] = [
   { key: "cannibalization", label: "کانیبالیزیشن" },
 ];
 
-const KIND_BADGE: Record<ActionKind, string> = {
-  "opportunity-rank": "فرصت رتبه",
-  "opportunity-ctr": "فرصت CTR",
-  decline: "افت",
-  cannibalization: "کانیبالیزیشن",
-};
-
-const CAUSE_LABEL = {
-  rank: "افت رتبه", impressions: "افت نمایش", ctr: "افت CTR", missing: "ناپدید شدن", mixed: "علت مختلط",
-} as const;
 
 const fa = (n: number) => Math.round(n).toLocaleString("fa-IR");
 
@@ -54,6 +51,8 @@ export default function GscDashboard() {
   const [conv, setConv] = useState("2");
   const [value, setValue] = useState("500000");
   const [filter, setFilter] = useState<"all" | ActionKind>("all");
+  const [brand, setBrand] = useState("");
+const [excludeBrand, setExcludeBrand] = useState(true);
 
   const biz = useMemo(() => {
     const c = Number(conv);
@@ -64,7 +63,14 @@ export default function GscDashboard() {
     };
   }, [conv, value]);
 
-  const actions = useMemo(() => buildActions(data, biz), [data, biz]);
+  const terms = useMemo(() => parseBrandTerms(brand), [brand]);
+const filtered = useMemo(() => applyBrandFilter(data, terms, excludeBrand), [data, terms, excludeBrand]);
+const brandOn = excludeBrand && terms.length > 0;
+const queryLevelDeclines = brandOn && !!(data.queries && data.prevQueries);
+const actions = useMemo(
+  () => buildActions(filtered.data, biz, undefined, { preferQueryDeclines: brandOn }),
+  [filtered, biz, brandOn],
+);
   const shown = actions.filter((a) => filter === "all" || a.kind === filter);
   const summary = summarize(data.pages ?? data.queries);
   const hasData = Object.keys(data).length > 0;
@@ -103,6 +109,8 @@ export default function GscDashboard() {
     });
     setErrors({});
     setIsSample(true);
+    setBrand("وب‌یار");
+setExcludeBrand(true);
   }
 
   function downloadSamples() {
@@ -186,6 +194,54 @@ export default function GscDashboard() {
           این دو عدد را خودتان وارد می‌کنید و ارزش تخمینی فقط یک برآورد است، نه داده‌ی واقعی فروش.
         </p>
       </div>
+      <div className="surface space-y-3 p-4 text-sm">
+  <div className="flex items-center gap-2 font-medium">
+    <Tag size={16} aria-hidden /> فیلتر عبارت‌های برند
+  </div>
+  <input
+    value={brand}
+    onChange={(e) => setBrand(e.target.value)}
+    placeholder="نام برند یا دامنه؛ چند مورد را با ویرگول جدا کنید"
+    aria-label="عبارت‌های برند"
+    className="field"
+  />
+  <label className="flex items-center gap-2">
+    <input type="checkbox" checked={excludeBrand} onChange={(e) => setExcludeBrand(e.target.checked)} />
+    عبارت‌های برندی از تحلیل کنار گذاشته شوند
+  </label>
+
+  {terms.length > 0 && !data.queries && (
+    <p className="text-xs leading-6 text-warning">برای فیلتر برند، فایل کوئری‌های دوره‌ی فعلی لازم است.</p>
+  )}
+
+  {filtered.stats && (
+    <div className="space-y-1.5">
+      <p className="text-xs leading-6 text-muted">
+        {fa(filtered.stats.brandedQueries)} از {fa(filtered.stats.totalQueries)} عبارت برندی‌اند و{" "}
+        {fa(filtered.stats.totalClicks ? (filtered.stats.brandedClicks / filtered.stats.totalClicks) * 100 : 0)}٪
+        از کلیک‌ها را می‌سازند.
+      </p>
+      <div className="h-2 overflow-hidden rounded-full bg-bg" aria-hidden>
+        <div
+          className="brand-gradient h-full rounded-full"
+          style={{ width: `${filtered.stats.totalClicks ? (filtered.stats.brandedClicks / filtered.stats.totalClicks) * 100 : 0}%` }}
+        />
+      </div>
+    </div>
+  )}
+
+  {brandOn && queryLevelDeclines && (
+    <p className="text-xs leading-6 text-muted">
+      با فیلتر برند، افت عملکرد در سطح کوئری بررسی می‌شود تا عبارت‌های برندی کنار گذاشته شوند.
+    </p>
+  )}
+  {brandOn && !queryLevelDeclines && data.pages && data.prevPages && (
+    <p className="text-xs leading-6 text-warning">
+      افت صفحه‌ها شامل ترافیک برندی هم هست، چون فایل صفحات کوئری‌ها را جدا نمی‌کند. برای حذف برند، فایل‌های کوئری
+      دوره‌ی فعلی و قبلی را هم بارگذاری کنید.
+    </p>
+  )}
+</div>
 
       {isSample && (
         <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -279,6 +335,14 @@ export default function GscDashboard() {
                             ))}
                           </dl>
                         </details>
+                        {!isSample && analyzeHref(a) && (
+  <Link
+    href={analyzeHref(a) as string}
+    className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline dark:text-blue-400"
+  >
+    <ScanSearch size={13} aria-hidden /> تحلیل سئوی این صفحه
+  </Link>
+)}
                       </td>
                       <td className="p-3">{a.kind === "decline" ? `${fa(a.extraClicks)} (از دست‌رفته)` : fa(a.extraClicks)}</td>
                       <td className="p-3">{fa(a.value)} تومان</td>
@@ -288,6 +352,13 @@ export default function GscDashboard() {
               </table>
             </div>
           )}
+          <button
+  onClick={() => downloadText(exportFileName(isSample ? "gsc-sample-actions" : "gsc-actions"), actionsToCsv(shown))}
+  disabled={shown.length === 0}
+  className="icon-btn ms-auto"
+>
+  <Download size={14} aria-hidden /> دانلود CSV ({fa(shown.length)})
+</button>
 
           <p className="text-xs leading-6 text-gray-500">
             فرض‌ها: منحنی CTR مورد انتظار تقریبی است (رتبه ۱ حدود ۲۸٪، ۳ حدود ۱۱٪، ۱۰ حدود ۲٪). کلیک اضافه سقف خوش‌بینانه‌ی رسیدن به رتبه‌ی ۳ (یا ۸ برای رتبه‌های ۱۱ تا ۲۰) است.

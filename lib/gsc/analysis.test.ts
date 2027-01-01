@@ -3,6 +3,7 @@ import { buildActions, expectedCtr, findDeclines, summarize } from "./analysis";
 import { parseGscCsv } from "./parse";
 import { generateSampleFiles } from "./sample";
 import type { GscData, GscRow, QueryPageRow } from "./types";
+import { applyBrandFilter, isBranded, parseBrandTerms } from "./brand";
 
 const biz = { conversionRate: 0.02, valuePerConversion: 500000 };
 
@@ -101,5 +102,36 @@ describe("سناریوهای کاشته‌شده در داده‌ی نمونه",
   it("ارزش تخمینی با نرخ تبدیل و ارزش هر تبدیل می‌خواند", () => {
     const a = actions[0];
     expect(a.value).toBe(Math.round(a.extraClicks * 0.02 * 500000));
+  });
+});
+describe("فیلتر برند در داده‌ی نمونه", () => {
+  const terms = parseBrandTerms("وب‌یار");
+  const plain = buildActions(sampleData(), biz);
+  const filtered = applyBrandFilter(sampleData(), terms, true);
+  const nb = buildActions(filtered.data, biz, undefined, { preferQueryDeclines: true });
+
+  it("بدون فیلتر، افت CTR صفحه‌ی دوره‌ی پیشرفته (ناشی از عبارت برندی) دیده می‌شود", () => {
+    const d = plain.find((a) => a.kind === "decline" && a.target.includes("/courses/advanced"));
+    expect(d?.cause).toBe("ctr");
+  });
+
+  it("با فیلتر، هیچ اقدامی برای عبارت برندی یا آن صفحه باقی نمی‌ماند", () => {
+    expect(nb.filter((a) => a.targetType === "query").some((a) => isBranded(a.target, terms))).toBe(false);
+    expect(nb.some((a) => a.target.includes("/courses/advanced"))).toBe(false);
+  });
+
+  it("با فیلتر، افت‌ها در سطح کوئری گزارش می‌شوند و افت رتبه هنوز پیدا می‌شود", () => {
+    const declines = nb.filter((a) => a.kind === "decline");
+    expect(declines.length).toBeGreaterThan(0);
+    expect(declines.every((a) => a.targetType === "query")).toBe(true);
+    expect(declines.find((a) => a.target === "بهترین هاست ایران")?.cause).toBe("rank");
+  });
+
+  it("آمار برند: سه عبارت و سهم کلیک معقول", () => {
+    const s = filtered.stats!;
+    expect(s.brandedQueries).toBe(3);
+    const share = s.brandedClicks / s.totalClicks;
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.8);
   });
 });

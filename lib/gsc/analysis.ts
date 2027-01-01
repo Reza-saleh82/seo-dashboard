@@ -203,39 +203,54 @@ export function finalize(drafts: Draft[], biz: Biz): ActionItem[] {
       priority: Math.round((raw / max) * 100),
     }));
 }
-
-export function buildActions(data: GscData, biz: Biz, cfg: Config = DEFAULTS): ActionItem[] {
+export interface BuildOptions {
+  // وقتی فایل‌های کوئری دو دوره هست، افت را در سطح کوئری بررسی کن (برای کنار گذاشتن عبارت‌های برندی)
+  preferQueryDeclines?: boolean;
+}
+export function buildActions(
+  data: GscData,
+  biz: Biz,
+  cfg: Config = DEFAULTS,
+  opts: BuildOptions = {},
+): ActionItem[] {
+  const { queries, pages, prevQueries, prevPages, queryPage } = data;
   const drafts: Draft[] = [];
 
   // برای هر کوئری، صفحه‌ای که بیشترین نمایش را دارد
   let topPage: Map<string, string> | undefined;
-  if (data.queryPage) {
+  if (queryPage) {
     const best = new Map<string, QueryPageRow>();
-    for (const r of data.queryPage) {
+    for (const r of queryPage) {
       const cur = best.get(r.query);
       if (!cur || r.impressions > cur.impressions) best.set(r.query, r);
     }
     topPage = new Map([...best].map(([q, r]) => [q, r.page]));
   }
 
-  // افت: ترجیحاً در سطح صفحه
+  // افت: پیش‌فرض در سطح صفحه؛ با فیلتر برند در سطح کوئری
   let declines: Draft[] = [];
-  if (data.pages && data.prevPages) declines = findDeclines(data.pages, data.prevPages, "page", cfg);
-  else if (data.queries && data.prevQueries) declines = findDeclines(data.queries, data.prevQueries, "query", cfg);
+  if (queries && prevQueries && (opts.preferQueryDeclines || !(pages && prevPages))) {
+    declines = findDeclines(queries, prevQueries, "query", cfg);
+  } else if (pages && prevPages) {
+    declines = findDeclines(pages, prevPages, "page", cfg);
+  }
 
-  const cannibal = data.queryPage ? findCannibalization(data.queryPage, cfg) : [];
+  const cannibal = queryPage ? findCannibalization(queryPage, cfg) : [];
 
   // فرصت‌ها: ترجیحاً در سطح کوئری
-  const oppRows = data.queries ?? data.pages;
+  const oppRows = queries ?? pages;
   let opps: Draft[] = [];
   if (oppRows) {
-    opps = findOpportunities(oppRows, data.queries ? "query" : "page", cfg, topPage);
-    // اگر صفحه‌ی هدف در حال افت است یا کوئری کانیبالیزیشن دارد، همان توضیح کافی است
+    opps = findOpportunities(oppRows, queries ? "query" : "page", cfg, topPage);
+    // اگر هدف در حال افت است یا کانیبالیزیشن دارد، همان توضیح کافی است
     const declined = new Set(declines.map((d) => d.target));
     const cannibalQueries = new Set(cannibal.map((c) => c.target));
-    opps = opps.filter((o) => !(o.page && declined.has(o.page)) && !cannibalQueries.has(o.target));
+    opps = opps.filter(
+      (o) => !(o.page && declined.has(o.page)) && !declined.has(o.target) && !cannibalQueries.has(o.target),
+    );
   }
 
   drafts.push(...opps, ...declines, ...cannibal);
   return finalize(drafts, biz);
+  
 }

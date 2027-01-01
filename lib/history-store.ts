@@ -17,7 +17,7 @@ async function readAll(): Promise<HistoryEntry[]> {
   const f = file();
   let raw: string;
   try {
-    raw = await fs.readFile(f, "utf-8");
+    raw = await fs.readFile(/*turbopackIgnore: true*/ f, "utf-8");
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw e;
@@ -28,7 +28,7 @@ async function readAll(): Promise<HistoryEntry[]> {
     throw new Error("not an array");
   } catch {
     // فایل خراب: کنار می‌گذاریم تا داده‌ی بعدی رویش ننویسد
-    await fs.rename(f, `${f}.corrupt-${Date.now()}`).catch(() => {});
+    await fs.rename(/*turbopackIgnore: true*/ f, `${f}.corrupt-${Date.now()}`).catch(() => {});
     console.error("history file was corrupt; moved aside");
     return [];
   }
@@ -36,10 +36,10 @@ async function readAll(): Promise<HistoryEntry[]> {
 
 async function writeAll(list: HistoryEntry[]): Promise<void> {
   const f = file();
-  await fs.mkdir(path.dirname(f), { recursive: true });
+  await fs.mkdir(/*turbopackIgnore: true*/ path.dirname(f), { recursive: true });
   const tmp = `${f}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(list, null, 2), "utf-8");
-  await fs.rename(tmp, f);
+  await fs.writeFile(/*turbopackIgnore: true*/ tmp, JSON.stringify(list, null, 2), "utf-8");
+  await fs.rename(/*turbopackIgnore: true*/ tmp, f);
 }
 
 export const appendHistory = (entry: HistoryEntry) =>

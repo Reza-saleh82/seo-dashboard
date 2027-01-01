@@ -1,22 +1,23 @@
 "use client";
 import { useState } from "react";
+import { CircleAlert, Gauge, LoaderCircle, Monitor, Play, RefreshCw, Smartphone } from "lucide-react";
 import ScoreRing from "./ScoreRing";
 import type { PageSpeedResult, Rating, Strategy } from "@/lib/pagespeed";
 
-const RATING: Record<Rating, { label: string; cls: string }> = {
-  good: { label: "خوب", cls: "text-green-700 dark:text-green-400" },
-  "needs-improvement": { label: "نیازمند بهبود", cls: "text-amber-700 dark:text-amber-400" },
-  poor: { label: "ضعیف", cls: "text-red-700 dark:text-red-400" },
+const TONE: Record<Rating, { label: string; text: string }> = {
+  good: { label: "خوب", text: "text-success" },
+  "needs-improvement": { label: "نیازمند بهبود", text: "text-warning" },
+  poor: { label: "ضعیف", text: "text-danger-soft" },
 };
 
 function Metric({ title, value, rating, target }: { title: string; value: string; rating: Rating | null; target: string }) {
-  const r = rating ? RATING[rating] : null;
+  const tone = rating ? TONE[rating] : null;
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-      <p className="text-sm text-gray-600 dark:text-gray-400">{title}</p>
+    <div className="surface p-4">
+      <p className="text-xs text-muted">{title}</p>
       <p dir="ltr" className="mt-1 text-right text-2xl font-bold">{value}</p>
-      <p className={`mt-1 text-sm font-medium ${r?.cls ?? "text-gray-500"}`}>{r?.label ?? "نامشخص"}</p>
-      <p className="mt-1 text-xs text-gray-500">{target}</p>
+      <p className={`mt-1 text-sm font-medium ${tone?.text ?? "text-muted"}`}>{tone?.label ?? "نامشخص"}</p>
+      <p className="mt-1 text-xs text-muted">{target}</p>
     </div>
   );
 }
@@ -48,50 +49,60 @@ export default function SpeedPanel({ url }: { url: string }) {
   }
 
   const secs = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`);
+  const maxSave = data ? Math.max(1, ...data.opportunities.map((o) => o.savingsMs)) : 1;
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex overflow-hidden rounded-lg border border-gray-300 text-sm dark:border-gray-700">
+        <div role="group" className="inline-flex rounded-xl border border-line bg-bg p-1">
           {(["mobile", "desktop"] as const).map((s) => (
             <button
               key={s}
               disabled={loading}
+              aria-pressed={strategy === s}
               onClick={() => setStrategy(s)}
-              className={`px-4 py-1.5 ${strategy === s ? "bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900" : ""}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                strategy === s ? "bg-card-2 text-ink" : "text-muted hover:text-ink"
+              }`}
             >
+              {s === "mobile" ? <Smartphone size={15} aria-hidden /> : <Monitor size={15} aria-hidden />}
               {s === "mobile" ? "موبایل" : "دسکتاپ"}
             </button>
           ))}
         </div>
-        <button
-          onClick={run}
-          disabled={loading}
-          className="rounded-lg bg-gray-900 px-4 py-1.5 text-sm font-medium text-white disabled:opacity-50 dark:bg-gray-100 dark:text-gray-900"
-        >
-          {loading ? "در حال تست... (تا ۴۰ ثانیه)" : data ? "تست دوباره" : "شروع تست سرعت"}
+        <button onClick={run} disabled={loading} className="btn btn-primary">
+          {loading ? (
+            <LoaderCircle size={16} className="animate-spin" aria-hidden />
+          ) : data ? (
+            <RefreshCw size={16} aria-hidden />
+          ) : (
+            <Play size={16} aria-hidden />
+          )}
+          {loading ? "در حال تست... (تا ۶۰ ثانیه)" : data ? "تست دوباره" : "شروع تست سرعت"}
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm leading-7 text-danger-soft">
+          <CircleAlert size={18} className="mt-1 shrink-0" aria-hidden />
+          <span>{error}</span>
+        </div>
       )}
 
       {!data && !loading && !error && (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-gray-500">
-          تست سرعت توسط Google PageSpeed Insights انجام می‌شود و حدود ۱۰ تا ۴۰ ثانیه طول می‌کشد.
-        </p>
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+          <Gauge size={22} aria-hidden />
+          <p className="leading-7">تست سرعت با Lighthouse روی همین کامپیوتر انجام می‌شود و حدود ۳۰ تا ۶۰ ثانیه طول می‌کشد.</p>
+        </div>
       )}
 
       {data && (
         <>
-          <div className="flex flex-col items-center gap-6 rounded-xl border border-gray-200 bg-white p-6 sm:flex-row dark:border-gray-800 dark:bg-gray-900">
-            {data.score !== null && <ScoreRing score={data.score} />}
-            <p className="text-sm leading-7 text-gray-600 dark:text-gray-400">
-              امتیاز عملکرد ({data.strategy === "mobile" ? "موبایل" : "دسکتاپ"}) از آزمایش Lighthouse.
-              این اعداد آزمایشگاهی‌اند و با تجربه‌ی واقعی کاربران ممکن است فرق کنند.
+          <div className="surface flex items-center gap-5 p-4">
+            {data.score !== null && <ScoreRing score={data.score} className="h-24 w-24" showLabel={false} />}
+            <p className="text-sm leading-7 text-muted">
+              امتیاز عملکرد ({data.strategy === "mobile" ? "موبایل" : "دسکتاپ"}) از آزمایش Lighthouse. این اعداد
+              آزمایشگاهی‌اند و با تجربه‌ی واقعی کاربران ممکن است فرق کنند.
             </p>
           </div>
 
@@ -102,15 +113,18 @@ export default function SpeedPanel({ url }: { url: string }) {
           </div>
 
           {data.opportunities.length > 0 && (
-            <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+            <div className="surface p-4">
               <h3 className="mb-3 font-semibold">فرصت‌های بهبود</h3>
-              <ul className="space-y-2 text-sm">
+              <ul className="space-y-3 text-sm">
                 {data.opportunities.map((o) => (
-                  <li key={o.id} className="flex items-start justify-between gap-3">
-                    <span dir="ltr" className="text-left">{o.title}</span>
-                    <span className="shrink-0 text-green-700 dark:text-green-400">
-                      حدود {(o.savingsMs / 1000).toFixed(1)} ثانیه صرفه‌جویی
-                    </span>
+                  <li key={o.id} className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <span dir="ltr" className="min-w-0 text-left">{o.title}</span>
+                      <span className="shrink-0 text-success">≈ {(o.savingsMs / 1000).toFixed(1)} ثانیه</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-bg">
+                      <div className="brand-gradient h-full rounded-full" style={{ width: `${(o.savingsMs / maxSave) * 100}%` }} />
+                    </div>
                   </li>
                 ))}
               </ul>

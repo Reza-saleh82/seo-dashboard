@@ -1,11 +1,14 @@
 "use client";
 import { useState } from "react";
+import { CircleCheck, Download, Gauge, History, Lightbulb, ListChecks, Printer, ShieldAlert, Sparkles, TriangleAlert } from "lucide-react";
 import type { AnalysisResult, Severity } from "@/lib/types";
 import ScoreRing from "./ScoreRing";
 import IssueCard from "./IssueCard";
 import SpeedPanel from "./SpeedPanel";
 import AiPanel from "./AiPanel";
 import HistoryPanel from "./HistoryPanel";
+import { issuesToCsv, exportFileName } from "@/lib/export";
+import { downloadText } from "@/lib/download";
 
 export interface ReportData {
   url: string;
@@ -20,15 +23,23 @@ export interface ReportData {
 type Filter = "all" | Severity;
 type View = "issues" | "speed" | "ai" | "history";
 
+const VIEWS: { key: View; label: string; Icon: typeof ListChecks }[] = [
+  { key: "issues", label: "مشکلات و اولویت‌ها", Icon: ListChecks },
+  { key: "speed", label: "سرعت صفحه", Icon: Gauge },
+  { key: "ai", label: "پیشنهاد هوشمند", Icon: Sparkles },
+  { key: "history", label: "تاریخچه", Icon: History },
+];
 
 export default function Report({ report }: { report: ReportData }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<View>("issues");
   const { analysis } = report;
+  function exportCsv() {
+  downloadText(exportFileName("seo-report", report.url), issuesToCsv(report));
+}
 
   const shown = analysis.issues.filter((i) => filter === "all" || i.severity === filter);
-
-  const tabs: { key: Filter; label: string; n: number }[] = [
+  const filters: { key: Filter; label: string; n: number }[] = [
     { key: "all", label: "همه", n: analysis.issues.length },
     { key: "critical", label: "بحرانی", n: analysis.counts.critical },
     { key: "important", label: "مهم", n: analysis.counts.important },
@@ -36,81 +47,106 @@ export default function Report({ report }: { report: ReportData }) {
   ];
 
   return (
-    <section className="mt-8 space-y-6">
-      <div className="flex flex-col items-center gap-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm sm:flex-row dark:border-gray-800 dark:bg-gray-900">
-        <ScoreRing score={analysis.score} />
-        <div className="min-w-0 flex-1 space-y-2 text-sm">
-          <p dir="ltr" className="truncate text-left font-mono text-gray-600 dark:text-gray-400">{report.url}</p>
-          <p className="text-gray-600 dark:text-gray-400">
-            کد وضعیت {report.status} · دریافت در {report.fetchMs} میلی‌ثانیه
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* خلاصه‌ی ثابت */}
+      <div className="flex shrink-0 items-center gap-4 border-b border-line p-4 sm:gap-6 sm:p-5">
+        <ScoreRing score={analysis.score} className="h-20 w-20 sm:h-28 sm:w-28" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <p dir="ltr" title={report.url} className="truncate text-left font-mono text-xs text-muted sm:text-sm">
+            {report.url}
+          </p>
+          <p className="text-xs text-muted">
+            کد وضعیت {report.status} · {report.fetchMs} میلی‌ثانیه
             {report.redirects.length > 0 && ` · ${report.redirects.length} ریدایرکت`}
           </p>
-          <div className="flex gap-4 pt-1">
-            <span className="text-red-600">{analysis.counts.critical} بحرانی</span>
-            <span className="text-amber-600">{analysis.counts.important} مهم</span>
-            <span className="text-blue-600">{analysis.counts.improvement} بهبود</span>
+          <div className="flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-danger/15 px-2.5 py-1 text-xs font-medium text-danger-soft">
+              <ShieldAlert size={13} aria-hidden /> {analysis.counts.critical} بحرانی
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning">
+              <TriangleAlert size={13} aria-hidden /> {analysis.counts.important} مهم
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1 text-xs font-medium text-primary-soft">
+              <Lightbulb size={13} aria-hidden /> {analysis.counts.improvement} بهبود
+            </span>
+            <div className="flex flex-wrap gap-2 pt-1">
+  <button onClick={exportCsv} className="icon-btn">
+    <Download size={14} aria-hidden /> دانلود CSV
+  </button>
+  <button onClick={() => window.print()} className="icon-btn">
+    <Printer size={14} aria-hidden /> چاپ / PDF
+  </button>
+</div>
           </div>
         </div>
       </div>
-
-      <div role="tablist" className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
-        {([["issues", "مشکلات و اولویت‌ها"], ["speed", "سرعت صفحه"], ["ai", "پیشنهاد هوشمند"], ["history", "تاریخچه"]] as const).map(([k, label]) => (
+      
+      {/* تب‌ها: روی موبایل اسکرول افقی */}
+      <div role="tablist" className="scroll-thin flex shrink-0 gap-1 overflow-x-auto border-b border-line px-2">
+        {VIEWS.map(({ key, label, Icon }) => (
           <button
-            key={k}
+            key={key}
             role="tab"
-            aria-selected={view === k}
-            onClick={() => setView(k)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-              view === k ? "border-gray-900 dark:border-gray-100" : "border-transparent text-gray-500"
+            aria-selected={view === key}
+            onClick={() => setView(key)}
+            className={`-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+              view === key ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
+            <Icon size={16} aria-hidden />
             {label}
           </button>
         ))}
       </div>
 
-      <div hidden={view !== "issues"} className="space-y-6">
-        {analysis.jsRendered && (
-          <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            <strong>تحلیل ناقص:</strong> محتوای این صفحه با جاوااسکریپت ساخته می‌شود و در HTML اولیه نیست.
-            فقط بررسی‌های متا و فنی انجام شد.
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setFilter(t.key)}
-              className={`rounded-full border px-3 py-1 text-sm ${
-                filter === t.key
-                  ? "border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900"
-                  : "border-gray-300 hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
-              }`}
+      {/* ناحیه‌ی اسکرول */}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+        <div hidden={view !== "issues"} className="space-y-4">
+          {analysis.jsRendered && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm leading-7 text-warning"
             >
-              {t.label} ({t.n})
-            </button>
-          ))}
-        </div>
+              <TriangleAlert size={18} className="mt-1 shrink-0" aria-hidden />
+              <p>
+                <strong>تحلیل ناقص:</strong> محتوای این صفحه با جاوااسکریپت ساخته می‌شود و در HTML اولیه نیست. فقط
+                بررسی‌های متا و فنی انجام شد.
+              </p>
+            </div>
+          )}
 
-        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {filters.map((f) => (
+              <button key={f.key} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)} className="chip">
+                {f.label} ({f.n})
+              </button>
+            ))}
+          </div>
+
           {shown.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-8 text-center text-gray-500">موردی برای نمایش نیست 🎉</p>
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-line p-8 text-sm text-muted">
+              <CircleCheck size={18} className="text-success" aria-hidden />
+              موردی برای نمایش نیست
+            </div>
           ) : (
-            shown.map((issue, i) => <IssueCard key={issue.id} issue={issue} rank={i + 1} />)
+            <div className="space-y-3">
+              {shown.map((issue, i) => (
+                <IssueCard key={issue.id} issue={issue} rank={i + 1} />
+              ))}
+            </div>
           )}
         </div>
-      </div>
 
-      <div hidden={view !== "speed"}>
-        <SpeedPanel key={report.url} url={report.url} />
+        <div hidden={view !== "speed"}>
+          <SpeedPanel key={report.url} url={report.url} />
+        </div>
+        <div hidden={view !== "ai"}>
+          <AiPanel key={`${report.url}|${report.keyword ?? ""}`} url={report.url} keyword={report.keyword} />
+        </div>
+        <div hidden={view !== "history"}>
+          <HistoryPanel key={`${report.url}|${report.analyzedAt ?? ""}`} url={report.url} />
+        </div>
       </div>
-      <div hidden={view !== "ai"}>
-  <AiPanel key={`${report.url}|${report.keyword ?? ""}`} url={report.url} keyword={report.keyword} />
-</div>
-<div hidden={view !== "history"}>
-  <HistoryPanel key={`${report.url}|${report.analyzedAt ?? ""}`} url={report.url} />
-</div>
-    </section>
+    </div>
   );
 }

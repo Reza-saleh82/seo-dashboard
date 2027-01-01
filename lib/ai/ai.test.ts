@@ -35,7 +35,8 @@ describe("parseSuggestion", () => {
     expect(() => parseSuggestion(JSON.stringify(bad))).toThrow();
   });
   it("کلید ناقص را رد می‌کند", () => {
-    const { outline: _o, ...rest } = valid;
+    const rest: Partial<typeof valid> = { ...valid };
+delete rest.outline;
     expect(() => parseSuggestion(JSON.stringify(rest))).toThrow();
   });
 });

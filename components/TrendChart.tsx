@@ -1,3 +1,6 @@
+"use client";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
 interface Point {
   at: string;
   score: number;
@@ -6,39 +9,44 @@ interface Point {
 export default function TrendChart({ points }: { points: Point[] }) {
   if (points.length < 2) return null;
 
-  const W = 560, H = 170, PX = 32, PY = 18;
-  const x = (i: number) => PX + (i * (W - 2 * PX)) / (points.length - 1);
-  const y = (s: number) => H - PY - (s / 100) * (H - 2 * PY);
-  const line = points.map((p, i) => `${x(i)},${y(p.score)}`).join(" ");
-  const fmt = (iso: string) => new Date(iso).toLocaleDateString("fa-IR");
+  const data = points.map((p, i) => ({ i, score: p.score }));
+  const short = points.map((p) => new Date(p.at).toLocaleDateString("fa-IR", { month: "numeric", day: "numeric" }));
+  const full = points.map((p) => new Date(p.at).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "short" }));
+  const tick = { fill: "#93a3bb", fontSize: 11 };
 
   return (
-    <div dir="ltr" className="overflow-x-auto">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="h-auto w-full min-w-[420px] text-indigo-600 dark:text-indigo-400"
-        role="img"
-        aria-label={`روند امتیاز از ${points[0].score} به ${points[points.length - 1].score}`}
-      >
-        {[0, 50, 100].map((g) => (
-          <g key={g}>
-            <line x1={PX} x2={W - PX} y1={y(g)} y2={y(g)} stroke="currentColor" strokeOpacity="0.12" />
-            <text x={PX - 6} y={y(g) + 4} textAnchor="end" fontSize="10" fill="currentColor" fillOpacity="0.6">
-              {g}
-            </text>
-          </g>
-        ))}
-        <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-        {points.map((p, i) => (
-          <circle key={`${p.at}-${i}`} cx={x(i)} cy={y(p.score)} r="4" fill="currentColor">
-            <title>{`${fmt(p.at)}: ${p.score}`}</title>
-          </circle>
-        ))}
-        <text x={PX} y={H - 2} fontSize="10" fill="currentColor" fillOpacity="0.6">{fmt(points[0].at)}</text>
-        <text x={W - PX} y={H - 2} textAnchor="end" fontSize="10" fill="currentColor" fillOpacity="0.6">
-          {fmt(points[points.length - 1].at)}
-        </text>
-      </svg>
+    <div dir="ltr" className="h-52 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+          <defs>
+            <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.35} />
+              <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="trendLine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#3B82F6" />
+              <stop offset="100%" stopColor="#8B5CF6" />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="#2c3b57" strokeDasharray="3 3" vertical={false} />
+          <XAxis dataKey="i" tick={tick} axisLine={false} tickLine={false} tickFormatter={(i: number) => short[i] ?? ""} />
+          <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tick={tick} axisLine={false} tickLine={false} />
+          <Tooltip
+            contentStyle={{ background: "#1B2638", border: "1px solid #2c3b57", borderRadius: 12, color: "#e6edf7" }}
+            labelFormatter={(i) => full[Number(i)] ?? ""}
+            formatter={(v) => [String(v), "امتیاز"]}
+          />
+          <Area
+            type="monotone"
+            dataKey="score"
+            stroke="url(#trendLine)"
+            strokeWidth={3}
+            fill="url(#trendFill)"
+            dot={{ r: 4, fill: "#8B5CF6", stroke: "#1B2638", strokeWidth: 2 }}
+            activeDot={{ r: 6 }}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 }

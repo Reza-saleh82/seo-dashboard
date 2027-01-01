@@ -38,7 +38,8 @@ export function extractPageData(html: string, pageUrl: string): PageData {
     const href = $(el).attr("href")!;
     if (/^(#|mailto:|tel:|javascript:)/i.test(href)) return;
     try {
-      new URL(href, pageUrl).hostname === origin ? internal++ : external++;
+      if (new URL(href, pageUrl).hostname === origin) internal++;
+  else external++;
     } catch {}
   });
 
